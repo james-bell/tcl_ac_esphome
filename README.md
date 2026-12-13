@@ -8,6 +8,7 @@
 - Swing mode in additional settings
 
 ### Tested on:
+- Della Vario TL-12K2VB-23S-I+O
 - Royal Clima rci-pf40hn
 - Lennox LI036CI-180P432
 - SunWind SW-18
