@@ -4,6 +4,8 @@
 #include "esphome/core/automation.h"
 #include "esphome/components/uart/uart.h"
 #include "esphome/components/climate/climate.h"
+#include <string>
+#include <cstdint>
 
 namespace esphome {
 namespace tcl_climate {
