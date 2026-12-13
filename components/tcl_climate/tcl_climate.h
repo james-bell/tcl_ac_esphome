@@ -219,6 +219,18 @@ class TCLClimate : public climate::Climate, public uart::UARTDevice, public Poll
   void update() override;
   void loop() override;
 
+  // Diagnostic accessors
+  std::string get_last_rx() const { return last_rx_; }
+  std::string get_last_tx() const { return last_tx_; }
+  
+  float get_valid_packets() const {
+    return static_cast<float>(valid_packets_);
+  }
+  
+  float get_invalid_packets() const {
+    return static_cast<float>(invalid_packets_);
+  }
+
  private:
   int read_data_line(int readch, uint8_t *buffer, int len);
   bool is_valid_xor(uint8_t *buffer, int len);
