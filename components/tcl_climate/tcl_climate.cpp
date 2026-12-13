@@ -3,7 +3,8 @@
 #include "esphome/core/log.h"
 #include "esphome/core/helpers.h"
 #include "tcl_climate.h"
-#include <map>  // Add this include
+#include <map>
+#include <cstdio>
 
 namespace esphome {
 namespace tcl_climate {
@@ -12,6 +13,21 @@ namespace tcl_climate {
 static constexpr uint8_t REQ_CMD[] = {0xBB, 0x00, 0x01, 0x04, 0x02, 0x01, 0x00, 0xBD};
 static constexpr int MAX_LINE_LENGTH = 100;
 static constexpr int UPDATE_INTERVAL_MS = 450;
+
+std::string TCLClimate::format_packet(const uint8_t *buffer, size_t len) {
+  char byte_string[4];
+  std::string result;
+
+  for (size_t i = 0; i < len; i++) {
+    snprintf(byte_string, sizeof(byte_string), "%02X", buffer[i]);
+
+    if (!result.empty()) {
+      result += " ";
+    }
+    result += byte_string;
+  }
+  return result;
+}
 
 void TCLClimate::set_current_temperature(float current_temperature) {
   if (std::abs(this->current_temperature - current_temperature) < 0.1f) return;
@@ -342,12 +358,16 @@ climate::ClimateTraits TCLClimate::traits() {
 }
 
 void TCLClimate::update() {
-    if (ready_to_send_set_cmd_flag) {
-        ready_to_send_set_cmd_flag = false;
-        write_array(m_set_cmd.raw, sizeof(m_set_cmd.raw));
-    } else {
-        write_array(REQ_CMD, sizeof(REQ_CMD));
-    }
+  if (ready_to_send_set_cmd_flag) {
+    ready_to_send_set_cmd_flag = false;
+    last_tx_ = format_packet(m_set_cmd.raw, sizeof(m_set_cmd.raw));
+    ESP_LOGD("TCL", "TX SET: %s", last_tx_.c_str());
+    write_array(m_set_cmd.raw, sizeof(m_set_cmd.raw));
+  } else {
+    last_tx_ = format_packet(REQ_CMD, sizeof(REQ_CMD));
+    ESP_LOGVV("TCL", "TX REQUEST: %s", last_tx_.c_str());
+    write_array(REQ_CMD, sizeof(REQ_CMD));
+  }
 }
 
 int TCLClimate::read_data_line(int readch, uint8_t *buffer, int len) {
@@ -399,103 +419,115 @@ void TCLClimate::print_hex_str(uint8_t *buffer, int len) {
 
 void TCLClimate::loop() {
     static uint8_t buffer[MAX_LINE_LENGTH];
-
     while (available()) {
         int len = read_data_line(read(), buffer, MAX_LINE_LENGTH);
+        if (len <= 0) {
+            continue;
+        }
+
+        last_rx_ = format_packet(buffer, len);
+        ESP_LOGD("TCL", "RX FRAME (%d bytes): %s", len, last_rx_.c_str());
+
         if (len == sizeof(m_get_cmd_resp) && buffer[3] == 0x04) {
+            if (!is_valid_xor(buffer, len)) {
+                invalid_packets_++;
+                ESP_LOGW("TCL", "Invalid response checksum! Count: %lu", static_cast<unsigned long>(invalid_packets_));
+                continue;
+            }
+
+            valid_packets_++;
+            ESP_LOGD("TCL", "Valid response #%lu", static_cast<unsigned long>(valid_packets_));
             memcpy(m_get_cmd_resp.raw, buffer, len);
 
-            if (is_valid_xor(buffer, len)) {
-                print_hex_str(buffer, len);
+            print_hex_str(buffer, len);
 
-                // Calculate current temperature
-                float curr_temp = ((static_cast<uint16_t>(buffer[17] << 8) | buffer[18]) / 374.0f - 32.0f) / 1.8f;
-                this->is_changed = false;
+            // Calculate current temperature
+            float curr_temp = ((static_cast<uint16_t>(buffer[17] << 8) | buffer[18]) / 374.0f - 32.0f) / 1.8f;
+            this->is_changed = false;
 
-                // Set mode
-                if (m_get_cmd_resp.data.power == 0x00) {
-                    this->set_mode(climate::CLIMATE_MODE_OFF);
-                } else {
-                    static const std::map<uint8_t, climate::ClimateMode> MODE_MAP = {
-                        {0x01, climate::CLIMATE_MODE_COOL},
-                        {0x03, climate::CLIMATE_MODE_DRY},
-                        {0x02, climate::CLIMATE_MODE_FAN_ONLY},
-                        {0x04, climate::CLIMATE_MODE_HEAT},
-                        {0x05, climate::CLIMATE_MODE_AUTO}
-                    };
-                    auto it = MODE_MAP.find(m_get_cmd_resp.data.mode);
-                    if (it != MODE_MAP.end()) {
-                        this->set_mode(it->second);
-                    }
-                }
-
-                // Set fan mode
-                static const std::map<uint8_t, std::string> FAN_MODE_MAP = {
-                    {0x00, "Automatic"},
-                    {0x01, "1"},
-                    {0x04, "2"},
-                    {0x02, "3"},
-                    {0x05, "4"},
-                    {0x03, "5"}
+            // Set mode
+            if (m_get_cmd_resp.data.power == 0x00) {
+                this->set_mode(climate::CLIMATE_MODE_OFF);
+            } else {
+                static const std::map<uint8_t, climate::ClimateMode> MODE_MAP = {
+                    {0x01, climate::CLIMATE_MODE_COOL},
+                    {0x03, climate::CLIMATE_MODE_DRY},
+                    {0x02, climate::CLIMATE_MODE_FAN_ONLY},
+                    {0x04, climate::CLIMATE_MODE_HEAT},
+                    {0x05, climate::CLIMATE_MODE_AUTO}
                 };
+                auto it = MODE_MAP.find(m_get_cmd_resp.data.mode);
+                if (it != MODE_MAP.end()) {
+                    this->set_mode(it->second);
+                }
+            }
 
+            // Set fan mode
+            static const std::map<uint8_t, std::string> FAN_MODE_MAP = {
+                {0x00, "Automatic"},
+                {0x01, "1"},
+                {0x04, "2"},
+                {0x02, "3"},
+                {0x05, "4"},
+                {0x03, "5"}
+            };
+
+            StringRef current_fan(StringRef(this->get_custom_fan_mode()));
+
+            if (m_get_cmd_resp.data.turbo) {
+              // String literal to StringRef - use explicit construction
+              this->set_custom_fan_mode(StringRef("Turbo"));
+            } else if (m_get_cmd_resp.data.mute) {
+              this->set_custom_fan_mode(StringRef("Mute"));
+            } else {
+              auto it = FAN_MODE_MAP.find(m_get_cmd_resp.data.fan);
+              if (it != FAN_MODE_MAP.end()) {
                 StringRef current_fan(StringRef(this->get_custom_fan_mode()));
-
-                if (m_get_cmd_resp.data.turbo) {
-                  // String literal to StringRef - use explicit construction
-                  this->set_custom_fan_mode(StringRef("Turbo"));
-                } else if (m_get_cmd_resp.data.mute) {
-                  this->set_custom_fan_mode(StringRef("Mute"));
-                } else {
-                  auto it = FAN_MODE_MAP.find(m_get_cmd_resp.data.fan);
-                  if (it != FAN_MODE_MAP.end()) {
-                    StringRef current_fan(StringRef(this->get_custom_fan_mode()));
-                    if (current_fan.empty() || current_fan != it->second) {
-                      // Convert std::string to StringRef
-                      this->set_custom_fan_mode(StringRef(it->second.c_str(), it->second.size()));
-                    }
-                  }
+                if (current_fan.empty() || current_fan != it->second) {
+                  // Convert std::string to StringRef
+                  this->set_custom_fan_mode(StringRef(it->second.c_str(), it->second.size()));
                 }
+              }
+            }
 
-                // Set swing mode - extracted from old code
-                if (m_get_cmd_resp.data.hswing && m_get_cmd_resp.data.vswing) {
-                    this->set_swing_mode(climate::CLIMATE_SWING_BOTH);
-                } else if (!m_get_cmd_resp.data.hswing && !m_get_cmd_resp.data.vswing) {
-                    this->set_swing_mode(climate::CLIMATE_SWING_OFF);
-                } else if (m_get_cmd_resp.data.vswing) {
-                    this->set_swing_mode(climate::CLIMATE_SWING_VERTICAL);
-                } else if (m_get_cmd_resp.data.hswing) {
-                    this->set_swing_mode(climate::CLIMATE_SWING_HORIZONTAL);
-                }
+            // Set swing mode - extracted from old code
+            if (m_get_cmd_resp.data.hswing && m_get_cmd_resp.data.vswing) {
+                this->set_swing_mode(climate::CLIMATE_SWING_BOTH);
+            } else if (!m_get_cmd_resp.data.hswing && !m_get_cmd_resp.data.vswing) {
+                this->set_swing_mode(climate::CLIMATE_SWING_OFF);
+            } else if (m_get_cmd_resp.data.vswing) {
+                this->set_swing_mode(climate::CLIMATE_SWING_VERTICAL);
+            } else if (m_get_cmd_resp.data.hswing) {
+                this->set_swing_mode(climate::CLIMATE_SWING_HORIZONTAL);
+            }
 
-                // Set swing positions - extracted from old code
-                if (m_get_cmd_resp.data.vswing_mv == 0x01) set_vswing_pos("Move full");
-                else if (m_get_cmd_resp.data.vswing_mv == 0x02) set_vswing_pos("Move upper");
-                else if (m_get_cmd_resp.data.vswing_mv == 0x03) set_vswing_pos("Move lower");
-                else if (m_get_cmd_resp.data.vswing_fix == 0x01) set_vswing_pos("Fix top");
-                else if (m_get_cmd_resp.data.vswing_fix == 0x02) set_vswing_pos("Fix upper");
-                else if (m_get_cmd_resp.data.vswing_fix == 0x03) set_vswing_pos("Fix mid");
-                else if (m_get_cmd_resp.data.vswing_fix == 0x04) set_vswing_pos("Fix lower");
-                else if (m_get_cmd_resp.data.vswing_fix == 0x05) set_vswing_pos("Fix bottom");
-                else set_vswing_pos("Last position");
+            // Set swing positions - extracted from old code
+            if (m_get_cmd_resp.data.vswing_mv == 0x01) set_vswing_pos("Move full");
+            else if (m_get_cmd_resp.data.vswing_mv == 0x02) set_vswing_pos("Move upper");
+            else if (m_get_cmd_resp.data.vswing_mv == 0x03) set_vswing_pos("Move lower");
+            else if (m_get_cmd_resp.data.vswing_fix == 0x01) set_vswing_pos("Fix top");
+            else if (m_get_cmd_resp.data.vswing_fix == 0x02) set_vswing_pos("Fix upper");
+            else if (m_get_cmd_resp.data.vswing_fix == 0x03) set_vswing_pos("Fix mid");
+            else if (m_get_cmd_resp.data.vswing_fix == 0x04) set_vswing_pos("Fix lower");
+            else if (m_get_cmd_resp.data.vswing_fix == 0x05) set_vswing_pos("Fix bottom");
+            else set_vswing_pos("Last position");
 
-                if (m_get_cmd_resp.data.hswing_mv == 0x01) set_hswing_pos("Move full");
-                else if (m_get_cmd_resp.data.hswing_mv == 0x02) set_hswing_pos("Move left");
-                else if (m_get_cmd_resp.data.hswing_mv == 0x03) set_hswing_pos("Move mid");
-                else if (m_get_cmd_resp.data.hswing_mv == 0x04) set_hswing_pos("Move right");
-                else if (m_get_cmd_resp.data.hswing_fix == 0x01) set_hswing_pos("Fix left");
-                else if (m_get_cmd_resp.data.hswing_fix == 0x02) set_hswing_pos("Fix mid left");
-                else if (m_get_cmd_resp.data.hswing_fix == 0x03) set_hswing_pos("Fix mid");
-                else if (m_get_cmd_resp.data.hswing_fix == 0x04) set_hswing_pos("Fix mid right");
-                else if (m_get_cmd_resp.data.hswing_fix == 0x05) set_hswing_pos("Fix right");
-                else set_hswing_pos("Last position");
+            if (m_get_cmd_resp.data.hswing_mv == 0x01) set_hswing_pos("Move full");
+            else if (m_get_cmd_resp.data.hswing_mv == 0x02) set_hswing_pos("Move left");
+            else if (m_get_cmd_resp.data.hswing_mv == 0x03) set_hswing_pos("Move mid");
+            else if (m_get_cmd_resp.data.hswing_mv == 0x04) set_hswing_pos("Move right");
+            else if (m_get_cmd_resp.data.hswing_fix == 0x01) set_hswing_pos("Fix left");
+            else if (m_get_cmd_resp.data.hswing_fix == 0x02) set_hswing_pos("Fix mid left");
+            else if (m_get_cmd_resp.data.hswing_fix == 0x03) set_hswing_pos("Fix mid");
+            else if (m_get_cmd_resp.data.hswing_fix == 0x04) set_hswing_pos("Fix mid right");
+            else if (m_get_cmd_resp.data.hswing_fix == 0x05) set_hswing_pos("Fix right");
+            else set_hswing_pos("Last position");
 
-                this->set_target_temperature(static_cast<float>(m_get_cmd_resp.data.temp + 16));
-                this->set_current_temperature(curr_temp);
+            this->set_target_temperature(static_cast<float>(m_get_cmd_resp.data.temp + 16));
+            this->set_current_temperature(curr_temp);
 
-                if (this->is_changed) {
-                    this->publish_state();
-                }
+            if (this->is_changed) {
+                this->publish_state();
             }
         }
     }
