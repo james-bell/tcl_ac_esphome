@@ -235,6 +235,14 @@ class TCLClimate : public climate::Climate, public uart::UARTDevice, public Poll
   int read_data_line(int readch, uint8_t *buffer, int len);
   bool is_valid_xor(uint8_t *buffer, int len);
   void print_hex_str(uint8_t *buffer, int len);
+  // UART diagnostics
+  std::string last_rx_;
+  std::string last_tx_;
+
+  uint32_t valid_packets_{0};
+  uint32_t invalid_packets_{0};
+
+  std::string format_packet(const uint8_t *buffer, size_t len);
 };
 
 }  // namespace tcl_climate
