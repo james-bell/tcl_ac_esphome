@@ -130,11 +130,15 @@ void TCLClimate::set_beep_enabled(bool state) {
 }
 
 void TCLClimate::rebuild_set_command() {
-    get_cmd_resp_t get_cmd_resp = {0};
-    memcpy(get_cmd_resp.raw, m_get_cmd_resp.raw, sizeof(get_cmd_resp.raw));
-    build_set_cmd(&get_cmd_resp);
+    // Wait until we have received a valid AC status packet.
+    if (valid_packets_ == 0) {
+        settings_dirty_ = true;
+        return;
+    }
+
+    build_set_cmd(&m_get_cmd_resp);
     ready_to_send_set_cmd_flag = true;
-    ESP_LOGD("TCL", "Rebuilt SET command: %s", format_packet(m_set_cmd.raw, sizeof(m_set_cmd.raw)).c_str());
+    settings_dirty_ = false;
 }
 
 void TCLClimate::build_set_cmd(get_cmd_resp_t *get_cmd_resp) {
