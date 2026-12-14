@@ -112,21 +112,29 @@ void TCLClimate::set_eco_enabled(bool state) {
     if (eco_enabled == state) return;
     eco_enabled = state;
     ESP_LOGI("TCL", "ECO: %s", state ? "ON" : "OFF");
-    ready_to_send_set_cmd_flag = true;
+    rebuild_set_command();
 }
 
 void TCLClimate::set_display_enabled(bool state) {
     if (display_enabled == state) return;
     display_enabled = state;
     ESP_LOGI("TCL", "Display: %s", state ? "ON" : "OFF");
-    ready_to_send_set_cmd_flag = true;
+    rebuild_set_command();
 }
 
 void TCLClimate::set_beep_enabled(bool state) {
     if (beep_enabled == state) return;
     beep_enabled = state;
     ESP_LOGI("TCL", "Beep: %s", state ? "ON" : "OFF");
+    rebuild_set_command();
+}
+
+void TCLClimate::rebuild_set_command() {
+    get_cmd_resp_t get_cmd_resp = {0};
+    memcpy(get_cmd_resp.raw, m_get_cmd_resp.raw, sizeof(get_cmd_resp.raw));
+    build_set_cmd(&get_cmd_resp);
     ready_to_send_set_cmd_flag = true;
+    ESP_LOGD("TCL", "Rebuilt SET command: %s", format_packet(m_set_cmd.raw, sizeof(m_set_cmd.raw)).c_str());
 }
 
 void TCLClimate::build_set_cmd(get_cmd_resp_t *get_cmd_resp) {
