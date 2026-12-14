@@ -15,13 +15,15 @@ This repository is a fork that builds on the original work with additional refin
 - Target temperature setpoint
 - Swing mode (available in additional settings)
 
-### Switches
+### Switches/Misc
 - Eco mode
 - Display on/off
 - Beep on/off
+- WiFi signal strength
 
 ### Improvements in this fork
 - Exposed Eco, Display, and Beep as proper ESPHome switches
+- Exposed WiFi signal strength
 - Enhanced UART packet diagnostics and tracking
 - Refactored command rebuilding and settings-change detection
 - Extensive diagnostic and logging code left commented out so the next person can enable it quickly when debugging
