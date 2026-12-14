@@ -18,6 +18,7 @@ class TCLClimate : public climate::Climate, public uart::UARTDevice, public Poll
   bool eco_enabled = false;
   bool display_enabled = true;
   bool beep_enabled = true;
+  void rebuild_set_command();
 
   // Update settings and schedule a command
   void set_eco_enabled(bool state);
