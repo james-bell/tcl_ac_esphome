@@ -471,18 +471,25 @@ void TCLClimate::loop() {
             valid_packets_++;
             //ESP_LOGD("TCL", "Valid response #%lu", static_cast<unsigned long>(valid_packets_));
             memcpy(m_get_cmd_resp.raw, buffer, len);
-
-            // Synchronise additional AC settings with reported state
-            bool new_eco = m_get_cmd_resp.data.eco;
-            //bool new_display = m_get_cmd_resp.data.disp; //display reporting is unreliable
             
-            if (eco_enabled != new_eco) {
-              eco_enabled = new_eco;
-              ESP_LOGI("TCL", "AC reported ECO: %s", eco_enabled ? "ON" : "OFF");
-              if (id(della_eco).state != eco_enabled) {
-                id(della_eco).publish_state(eco_enabled);
-              }
+            // Synchronise ECO switch with actual AC-reported state
+            bool reported_eco = m_get_cmd_resp.data.eco;
+            
+            if (eco_switch_ != nullptr) {
+                if (!eco_state_initialized_ ||
+                    eco_switch_->state != reported_eco) {
+            
+                    eco_switch_->publish_state(reported_eco);
+            
+                    ESP_LOGI("TCL", "AC confirmed ECO: %s",
+                             reported_eco ? "ON" : "OFF");
+                }
+            
+                eco_state_initialized_ = true;
             }
+            
+            // Maintain ECO state for subsequent SET commands
+            eco_enabled = reported_eco;
             
             /*
               if (display_enabled != new_display) {
