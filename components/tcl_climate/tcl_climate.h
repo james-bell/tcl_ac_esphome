@@ -25,7 +25,8 @@ class TCLClimate : public climate::Climate, public uart::UARTDevice, public Poll
   void set_display_enabled(bool state);
   void set_beep_enabled(bool state);
 
-  bool is_changed : 1;
+  //bool is_changed : 1;
+  bool is_changed{false};
   // Swing position strings
   std::string hswing_pos = "";
   std::string vswing_pos = "";
@@ -245,6 +246,7 @@ class TCLClimate : public climate::Climate, public uart::UARTDevice, public Poll
   int read_data_line(int readch, uint8_t *buffer, int len);
   bool is_valid_xor(uint8_t *buffer, int len);
   void print_hex_str(uint8_t *buffer, int len);
+  bool settings_dirty_{false};
   // UART diagnostics
   std::string last_rx_;
   std::string last_tx_;
