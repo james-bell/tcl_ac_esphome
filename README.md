@@ -35,9 +35,15 @@ This repository is a fork that builds on the original work with additional refin
 | Della Vario | TL-12K2VB-23S-I+O (12,000 BTU) | Primary test unit |
 
 **Wi-Fi module details**
-- Module label: `32001-00140`
+- Module label: `32001-000140`
 - Board: `TYJW2 v.2.0`
 - Chip: `TYWE1S` (ESP8266-based, functionally equivalent to ESP8266 WROOM-2)
+
+![32001-000140 module](images/32001-000140%20module.png)
+
+![TYJW2 board front](images/TYJW2%20board%20front.png)
+
+![TYJW2 board back](images/TYJW2%20board%20back.png)
 
 ---
 
@@ -65,7 +71,7 @@ Tuya Local works for some devices, but the author experienced reliability and ma
 | TX               | Pad RXD0             |
 | GND              | Pad BOOT             |
 
-> My board required the BOOT pad held to GND during power-up to enter flash mode.
+> My board required the BOOT pad connected to GND during power-up to enter flash mode.  But then BOOT had to be disconnected for the board to boot after the initial flash.
 
 ### Install ESPTool (if needed; ubuntu/debian)
 ```bash
