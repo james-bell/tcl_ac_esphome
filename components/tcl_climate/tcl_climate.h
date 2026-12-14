@@ -14,6 +14,15 @@ class TCLClimate : public climate::Climate, public uart::UARTDevice, public Poll
  public:
   TCLClimate(uart::UARTComponent *parent) : UARTDevice(parent) {}
   TCLClimate() : PollingComponent() {}  // Default constructor for PollingComponent
+  // Additional AC settings
+  bool eco_enabled = false;
+  bool display_enabled = true;
+  bool beep_enabled = true;
+
+  // Update settings and schedule a command
+  void set_eco_enabled(bool state);
+  void set_display_enabled(bool state);
+  void set_beep_enabled(bool state);
 
   bool is_changed : 1;
   // Swing position strings
