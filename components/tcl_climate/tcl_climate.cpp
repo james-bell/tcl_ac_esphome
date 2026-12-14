@@ -474,18 +474,19 @@ void TCLClimate::loop() {
 
             // Synchronise additional AC settings with reported state
             bool new_eco = m_get_cmd_resp.data.eco;
-            bool new_display = m_get_cmd_resp.data.disp;
+            //bool new_display = m_get_cmd_resp.data.disp; //display reporting is unreliable
             
             if (eco_enabled != new_eco) {
                 eco_enabled = new_eco;
                 ESP_LOGI("TCL", "AC reported ECO: %s", eco_enabled ? "ON" : "OFF");
             }
             
-            if (display_enabled != new_display) {
+            /*
+              if (display_enabled != new_display) {
                 display_enabled = new_display;
                 ESP_LOGI("TCL", "AC reported Display: %s", display_enabled ? "ON" : "OFF");
             }
-
+            */
             if (settings_dirty_) {
               rebuild_set_command();
             }
