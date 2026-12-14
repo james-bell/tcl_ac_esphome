@@ -1,44 +1,126 @@
-# Integration of TCL-based air conditioners for Home Assistant
+# ESPHome Integration for TCL-based Mini-Split Air Conditioners
 
-### Implemented:
-- Split system modes (auto, cool, dry, fan only, heat)
-- Fan modes (mute, min, min-mid, mid, mid-high, high, turbo)
-- Indoor unit temperature
-- Target temperature
-- Swing mode in additional settings
+ESPHome component/firmware for controlling TCL-based mini-split air conditioners (and rebranded units such as Della) directly via the unit’s Wi-Fi module, without relying on the Tuya cloud or Tuya Local.
 
-### Tested on:
-- Della Vario TL-12K2VB-23S-I+O
-- Royal Clima rci-pf40hn
-- Lennox LI036CI-180P432
-- SunWind SW-18
-- Kesser Split 12000/BTU
-- Veska VSK-12000BTU (likely TCL TAC-12chsa/xa73i, as the Kesser above)
-- TCL AC model: ELI09 INV/R1
-- Royal Thermo Barocco RTB/in-09HN1
-- Hantech AC (some model??)
-- Daizuki DXTH12E426-20
-- Royal Clima RCI-AR22
-- StarLight 12000 BTU
-- Danby DAS180EAQHWDB
-- Royal Clima RCI-GLF07HN
-- Royal Clima 12HN8
+This repository is a fork that builds on the original work with additional refinements, better diagnostics, and a flash/backup guide focused on the Della Vario series.
 
-### Many users recommend using firmware based on a different UART, for example:
-If you are having trouble where the air conditioner turns on but does not respond to other commands, use this.
+---
+
+## Features
+
+### Climate Control
+- Modes: Auto, Cool, Dry, Fan Only, Heat
+- Fan speeds: Mute, Min, Min-Mid, Mid, Mid-High, High, Turbo
+- Indoor unit temperature (current)
+- Target temperature setpoint
+- Swing mode (available in additional settings)
+
+### Switches
+- Eco mode
+- Display on/off
+- Beep on/off
+
+### Improvements in this fork
+- Exposed Eco, Display, and Beep as proper ESPHome switches
+- Enhanced UART packet diagnostics and tracking
+- Refactored command rebuilding and settings-change detection
+- Extensive diagnostic and logging code left commented out so the next person can enable it quickly when debugging
+
+---
+
+## Tested Hardware
+
+| Unit | Model | Notes |
+|------|-------|-------|
+| Della Vario | TL-12K2VB-23S-I+O (12,000 BTU) | Primary test unit |
+
+**Wi-Fi module details**
+- Module label: `32001-00140`
+- Board: `TYJW2 v.2.0`
+- Chip: `TYWE1S` (ESP8266-based, functionally equivalent to ESP8266 WROOM-2)
+
+---
+
+## Why ESPHome instead of Tuya Local?
+
+Tuya Local works for some devices, but the author experienced reliability and maintainability issues with it on other hardware. This project keeps everything inside ESPHome for a fully local, transparent, and easily extensible solution.
+
+---
+
+## Hardware Preparation & Flashing
+
+### Required tools
+- CP2102 (or similar) USB-to-TTL serial adapter
+- Soldering iron / jumper wires for the pads
+- `esptool.py` (ESP flash tool for backup and identification)
+- ESPHome (for final flash)
+
+### Pin connections (TYJW2 board)
+
+| USB-TTL (CP2102) | TYJW2 board          |
+|------------------|----------------------|
+| GND              | Wired GND            |
+| +5V              | Wired 5V             |
+| RX               | Pad TXD0             |
+| TX               | Pad RXD0             |
+| GND              | Pad BOOT             |
+
+> My board required the BOOT pad held to GND during power-up to enter flash mode.
+
+### Install ESPTool (if needed; ubuntu/debian)
+```bash
+sudo apt update && sudo apt install esptool
 ```
-uart:
-  id: uart_bus
-  tx_pin: 17
-  rx_pin: 16
-  baud_rate: 9600
-  parity: EVEN
+
+### Identify the port
+```bash
+ls -l /dev/ttyUSB*
 ```
 
-### Tuya Module 32001-000140
-The [original WiFi-Module](https://github.com/user-attachments/assets/f1888a35-ba68-4869-9790-71ff8c572931) is an ESP8266 and it's original Tuya firmware can be replaced with Tasmota or esphome. It's case is easy to open and [solderpads for serial connection](https://github.com/user-attachments/assets/4515421f-4346-4248-aba7-d4db3886ac40) are available.
-The wired UART for the connection to the AC's mainboard uses tx_pin: GPIO15 / rx_pin: GPIO13
+### Identify the chip
 
-### Donation: 
-- kaspi kz (outside Russia) 4400430344051161
-- sber (Russia) 2202205034977568
+```bash
+esptool --port /dev/ttyUSB0 flash-id
+```
+
+### Example output:
+```text
+esptool v5.4.0
+Connected to ESP8266 on /dev/ttyUSB0:
+Chip type:          ESP8266EX
+Features:           Wi-Fi, 160MHz
+Crystal frequency:  26MHz
+MAC:                c4:5b:be:7f:47:e2
+
+Flash Memory Information:
+=========================
+Manufacturer: c8
+Device: 4015
+Detected flash size: 2MB
+```
+### Backup original firmware
+```bash
+esptool --port /dev/ttyUSB0 --baud 115200 read-flash 0x000000 0x200000 della_original.bin
+```
+You can restore this later if needed.
+
+### Flash with ESPHome
+
+Copy Della.yml (or the equivalent configuration in this repo) into your ESPHome configuration directory or cut-n-paste into ESPHome Builder after adding a blank esp8266 device.
+
+Update Wi-Fi credentials and any entity names as desired.
+
+After installing/flashing, the device should appear in Home Assistant via the ESPHome integration and expose the climate entity plus the Eco / Display / Beep switches.
+
+### Diagnostics & Debugging
+A significant amount of UART packet logging and diagnostic code is present but currently commented out. Uncomment the relevant sections in the YAML / component code when you need detailed visibility into the communication between the ESP and the indoor unit. This makes it much easier to reverse-engineer additional features or adapt the integration to a slightly different board revision.Configuration Notes
+
+The configuration is written for ESPHome and expects an ESP8266 (TYWE1S).
+All climate and switch entities are fully local.
+Swing, Eco, Display, and Beep behavior may vary slightly between TCL clones; the current implementation works reliably on the Della Vario TL-12K2VB-23S-I+O.
+
+### Credits
+Original integration work for TCL-based air conditioners was done by lNikazzzl and his repo here: https://github.com/lNikazzzl/tcl_ac_esphome
+
+### License
+See the original repository for license information. Contributions and adaptations for other TCL-based units are welcome.
