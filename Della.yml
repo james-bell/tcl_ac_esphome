@@ -1,0 +1,241 @@
+# Della Vario Mini Split TL-12K2VB-23S-I+O
+# 32001-000140 module
+# TYJW2 board
+# TYWE1S / ESP8266 chip
+
+esphome:
+  name: della-mini-split
+  friendly_name: Della Mini Split
+  comment: Della Vario ESPHome diagnostic build
+  on_boot:
+    - priority: -100
+      then:
+        - lambda: |-
+            id(tcl_custom_climate).set_eco_switch(id(della_eco));
+
+esp8266:
+  board: esp_wroom_02
+
+external_components:
+  - source:
+      type: git
+      url: https://github.com/james-bell/tcl_ac_esphome
+      ref: master
+    refresh: 0s
+    components: [tcl_climate]
+
+# --------------------------------------------------
+# NETWORK
+# --------------------------------------------------
+api:
+  encryption:
+    key: "your key here"
+
+ota:
+  - platform: esphome
+
+wifi:
+  ssid: !secret wifi_ssid
+  password: !secret wifi_password
+  ap:
+    ssid: Della Mini Split Hotspot
+    password: "something secret here"
+
+captive_portal:
+
+# --------------------------------------------------
+# LOGGER
+# --------------------------------------------------
+
+#logger:
+#  level: VERY_VERBOSE
+#  baud_rate: 0
+#  tx_buffer_size: 512
+#  logs:
+#    TCL: VERY_VERBOSE
+#    uart: VERY_VERBOSE
+#    uart_debug: VERY_VERBOSE
+
+logger:
+  level: DEBUG
+  baud_rate: 0
+
+#debug:
+#  update_interval: 30s
+
+# --------------------------------------------------
+# Sensors
+# --------------------------------------------------
+#text_sensor:
+#  - platform: debug
+#    reset_reason:
+#      name: "ESP Reset Reason"
+#  - platform: template
+#    name: "Della Last Received Packet"
+#    id: della_last_rx
+#    update_interval: 1s
+#    lambda: return id(tcl_custom_climate).get_last_rx();
+
+  #- platform: template
+  #  name: "Della Last Transmitted Packet"
+  #  id: della_last_tx
+  #  update_interval: 1s
+  #  lambda: return id(tcl_custom_climate).get_last_tx();
+
+sensor:
+  - platform: wifi_signal
+    name: "WiFi Signal"
+    id: wifi_rssi
+    update_interval: 30s
+
+  - platform: template
+    name: "WiFi Signal Percent"
+    unit_of_measurement: "%"
+    accuracy_decimals: 0
+    update_interval: 30s
+    lambda: |-
+      float rssi = id(wifi_rssi).state;
+      if (isnan(rssi)) return {};
+      return std::max(0.0f, std::min(100.0f, 2.0f * (rssi + 100.0f)));
+
+  #- platform: debug
+  #  free:
+  #    name: "ESP Free Heap"
+  #  block:
+  #    name: "ESP Largest Free Block"
+  #  fragmentation:
+  #    name: "ESP Heap Fragmentation"
+  #  loop_time:
+  #    name: "ESP Loop Time"
+
+  #- platform: template
+  #  name: "Della Valid Packets"
+  #  id: della_valid_packets
+  #  accuracy_decimals: 0
+  #  update_interval: 5s
+  #  lambda: return id(tcl_custom_climate).get_valid_packets();
+
+  #- platform: template
+  #  name: "Della Invalid Packets"
+  #  id: della_invalid_packets
+  #  accuracy_decimals: 0
+  #  update_interval: 5s
+  #  lambda: return id(tcl_custom_climate).get_invalid_packets();
+
+# --------------------------------------------------
+# UART COMMUNICATION
+# --------------------------------------------------
+
+uart:
+  id: uart_bus
+  tx_pin: GPIO15
+  rx_pin: GPIO13
+  baud_rate: 9600
+  data_bits: 8
+  parity: EVEN
+  stop_bits: 1
+
+  # Capture all communication in both directions.
+  #debug:
+  #  direction: BOTH
+  #  dummy_receiver: false
+  #  debug_prefix: "[DELLA UART] "
+  #  after:
+  #    timeout: 100ms
+  #  sequence:
+  #    - lambda: |-
+  #        UARTDebug::log_hex(direction, bytes, ' ');
+
+# --------------------------------------------------
+# CLIMATE
+# --------------------------------------------------
+# much of the thermostat function is within this
+climate:
+  - platform: tcl_climate
+    id: tcl_custom_climate
+    uart_id: uart_bus
+    name: "Della Air Conditioner"
+
+
+# --------------------------------------------------
+# MISC CONTROLS
+# --------------------------------------------------
+switch:
+  - platform: template
+    name: "Della ECO Mode"
+    id: della_eco
+    optimistic: false
+    restore_mode: RESTORE_DEFAULT_OFF
+    turn_on_action:
+      - lambda: |-
+          id(tcl_custom_climate).set_eco_enabled(true);
+    turn_off_action:
+      - lambda: |-
+          id(tcl_custom_climate).set_eco_enabled(false);
+
+  - platform: template
+    name: "Della Display"
+    id: della_display
+    optimistic: true
+    restore_mode: RESTORE_DEFAULT_ON
+    turn_on_action:
+      - lambda: |-
+          id(tcl_custom_climate).set_display_enabled(true);
+    turn_off_action:
+      - lambda: |-
+          id(tcl_custom_climate).set_display_enabled(false);
+
+  - platform: template
+    name: "Della Beep"
+    id: della_beep
+    optimistic: true
+    restore_mode: RESTORE_DEFAULT_ON
+    turn_on_action:
+      - lambda: |-
+          id(tcl_custom_climate).set_beep_enabled(true);
+    turn_off_action:
+      - lambda: |-
+          id(tcl_custom_climate).set_beep_enabled(false);
+
+# --------------------------------------------------
+# SWING CONTROLS
+# --------------------------------------------------
+select:
+  - platform: template
+    name: "Vertical Swing Position"
+    id: vswing
+    entity_category: config
+    optimistic: true
+    options:
+      - "Last position"
+      - "Fix top"
+      - "Fix upper"
+      - "Fix mid"
+      - "Fix lower"
+      - "Fix bottom"
+      - "Move full"
+      - "Move upper"
+      - "Move lower"
+    set_action:
+      - lambda: |-
+          id(tcl_custom_climate).control_vertical_swing(x);
+
+  - platform: template
+    name: "Horizontal Swing Position"
+    id: hswing
+    entity_category: config
+    optimistic: true
+    options:
+      - "Last position"
+      - "Fix left"
+      - "Fix mid left"
+      - "Fix mid"
+      - "Fix mid right"
+      - "Fix right"
+      - "Move full"
+      - "Move left"
+      - "Move mid"
+      - "Move right"
+    set_action:
+      - lambda: |-
+          id(tcl_custom_climate).control_horizontal_swing(x);
