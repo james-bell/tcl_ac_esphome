@@ -476,8 +476,8 @@ void TCLClimate::loop() {
               rebuild_set_command();
             }
 
-            ESP_LOGI("TCL","AC reported: Power=%u Mode=%u TempRaw=%u Fan=%u Beep=%u Display=%u ECO=%u Turbo=%u Mute=%u",
-              m_get_cmd_resp.data.power, m_get_cmd_resp.data.mode, m_get_cmd_resp.data.temp, m_get_cmd_resp.data.fan, m_get_cmd_resp.data.beep, 
+            ESP_LOGI("TCL","AC reported: Power=%u Mode=%u TempRaw=%u Fan=%u Display=%u ECO=%u Turbo=%u Mute=%u",
+              m_get_cmd_resp.data.power, m_get_cmd_resp.data.mode, m_get_cmd_resp.data.temp, m_get_cmd_resp.data.fan, 
               m_get_cmd_resp.data.disp, m_get_cmd_resp.data.eco, m_get_cmd_resp.data.turbo, m_get_cmd_resp.data.mute);
 
             print_hex_str(buffer, len);
