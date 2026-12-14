@@ -114,14 +114,14 @@ You can restore this later if needed.
 
 ### Flash with ESPHome
 
-Copy Della.yml (or the equivalent configuration in this repo) into your ESPHome configuration directory or cut-n-paste into ESPHome Builder after adding a blank esp8266 device.
+Copy Della.yml into your ESPHome configuration directory or cut-n-paste into ESPHome Builder after adding a blank esp8266 device.
 
 Update Wi-Fi credentials and any entity names as desired.
 
-After installing/flashing, the device should appear in Home Assistant via the ESPHome integration and expose the climate entity plus the Eco / Display / Beep switches.
+After installing/flashing, the device should appear in Home Assistant via the ESPHome integration and expose the climate entity plus the Eco / Display / Beep switches.  Please Note: The remote does not reflect the actual settings on the unit, it only knows what it sent last.
 
 ### Diagnostics & Debugging
-A significant amount of UART packet logging and diagnostic code is present but currently commented out. Uncomment the relevant sections in the YAML / component code when you need detailed visibility into the communication between the ESP and the indoor unit. This makes it much easier to reverse-engineer additional features or adapt the integration to a slightly different board revision.Configuration Notes
+A significant amount of UART packet logging and diagnostic code is present but currently commented out in YAML and C. Uncomment the relevant sections in the YAML / component code when you need detailed visibility into the communication between the ESP and the indoor unit. This makes it much easier to reverse-engineer additional features or adapt the integration to a slightly different board revision.Configuration Notes
 
 The configuration is written for ESPHome and expects an ESP8266 (TYWE1S).
 All climate and switch entities are fully local.
