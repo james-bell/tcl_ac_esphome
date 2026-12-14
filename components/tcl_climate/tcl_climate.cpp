@@ -108,6 +108,27 @@ void TCLClimate::set_target_temperature(float target_temperature) {
   this->target_temperature = target_temperature;
 }
 
+void TCLClimate::set_eco_enabled(bool state) {
+    if (eco_enabled == state) return;
+    eco_enabled = state;
+    ESP_LOGI("TCL", "ECO: %s", state ? "ON" : "OFF");
+    ready_to_send_set_cmd_flag = true;
+}
+
+void TCLClimate::set_display_enabled(bool state) {
+    if (display_enabled == state) return;
+    display_enabled = state;
+    ESP_LOGI("TCL", "Display: %s", state ? "ON" : "OFF");
+    ready_to_send_set_cmd_flag = true;
+}
+
+void TCLClimate::set_beep_enabled(bool state) {
+    if (beep_enabled == state) return;
+    beep_enabled = state;
+    ESP_LOGI("TCL", "Beep: %s", state ? "ON" : "OFF");
+    ready_to_send_set_cmd_flag = true;
+}
+
 void TCLClimate::build_set_cmd(get_cmd_resp_t *get_cmd_resp) {
     memcpy(m_set_cmd.raw, set_cmd_base, sizeof(m_set_cmd.raw));
 
@@ -115,9 +136,9 @@ void TCLClimate::build_set_cmd(get_cmd_resp_t *get_cmd_resp) {
     m_set_cmd.data.power = get_cmd_resp->data.power;
     m_set_cmd.data.off_timer_en = 0;
     m_set_cmd.data.on_timer_en = 0;
-    m_set_cmd.data.beep = 1;
-    m_set_cmd.data.disp = 1;
-    m_set_cmd.data.eco = 0;
+    m_set_cmd.data.beep = beep_enabled; //elim hardcoded values
+    m_set_cmd.data.disp = display_enabled; //elim hardcoded values
+    m_set_cmd.data.eco = eco_enabled; //elim hardcoded values
     m_set_cmd.data.turbo = get_cmd_resp->data.turbo;
     m_set_cmd.data.mute = get_cmd_resp->data.mute;
 
