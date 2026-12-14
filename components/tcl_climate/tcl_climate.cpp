@@ -394,11 +394,11 @@ void TCLClimate::update() {
   if (ready_to_send_set_cmd_flag) {
     ready_to_send_set_cmd_flag = false;
     last_tx_ = format_packet(m_set_cmd.raw, sizeof(m_set_cmd.raw));
-    ESP_LOGD("TCL", "TX SET: %s", last_tx_.c_str());
+    //ESP_LOGD("TCL", "TX SET: %s", last_tx_.c_str());
     write_array(m_set_cmd.raw, sizeof(m_set_cmd.raw));
   } else {
     last_tx_ = format_packet(REQ_CMD, sizeof(REQ_CMD));
-    ESP_LOGVV("TCL", "TX REQUEST: %s", last_tx_.c_str());
+    //ESP_LOGVV("TCL", "TX REQUEST: %s", last_tx_.c_str());
     write_array(REQ_CMD, sizeof(REQ_CMD));
   }
 }
@@ -481,8 +481,7 @@ void TCLClimate::loop() {
             
                     eco_switch_->publish_state(reported_eco);
             
-                    ESP_LOGI("TCL", "AC confirmed ECO: %s",
-                             reported_eco ? "ON" : "OFF");
+                    //ESP_LOGI("TCL", "AC confirmed ECO: %s", reported_eco ? "ON" : "OFF");
                 }
             
                 eco_state_initialized_ = true;
