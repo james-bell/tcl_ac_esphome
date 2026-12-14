@@ -33,7 +33,7 @@ void TCLClimate::set_current_temperature(float current_temperature) {
   if (std::abs(this->current_temperature - current_temperature) < 0.1f) return;
 
   // Log current temperature change
-  ESP_LOGD("TCL", "Current temperature updated to: %.1f°C", current_temperature);
+  //ESP_LOGD("TCL", "Current temperature updated to: %.1f°C", current_temperature);
 
   this->is_changed = true;
   this->current_temperature = current_temperature;
@@ -459,7 +459,7 @@ void TCLClimate::loop() {
         }
 
         last_rx_ = format_packet(buffer, len);
-        ESP_LOGD("TCL", "RX FRAME (%d bytes): %s", len, last_rx_.c_str());
+        //ESP_LOGD("TCL", "RX FRAME (%d bytes): %s", len, last_rx_.c_str());
 
         if (len == sizeof(m_get_cmd_resp) && buffer[3] == 0x04) {
             if (!is_valid_xor(buffer, len)) {
@@ -469,7 +469,7 @@ void TCLClimate::loop() {
             }
 
             valid_packets_++;
-            ESP_LOGD("TCL", "Valid response #%lu", static_cast<unsigned long>(valid_packets_));
+            //ESP_LOGD("TCL", "Valid response #%lu", static_cast<unsigned long>(valid_packets_));
             memcpy(m_get_cmd_resp.raw, buffer, len);
 
             // Synchronise additional AC settings with reported state
@@ -494,7 +494,7 @@ void TCLClimate::loop() {
               m_get_cmd_resp.data.power, m_get_cmd_resp.data.mode, m_get_cmd_resp.data.temp, m_get_cmd_resp.data.fan, 
               m_get_cmd_resp.data.disp, m_get_cmd_resp.data.eco, m_get_cmd_resp.data.turbo, m_get_cmd_resp.data.mute);
 
-            print_hex_str(buffer, len);
+            //print_hex_str(buffer, len);
 
             // Calculate current temperature
             float curr_temp = ((static_cast<uint16_t>(buffer[17] << 8) | buffer[18]) / 374.0f - 32.0f) / 1.8f;
