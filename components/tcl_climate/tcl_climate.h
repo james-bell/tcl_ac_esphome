@@ -4,6 +4,7 @@
 #include "esphome/core/automation.h"
 #include "esphome/components/uart/uart.h"
 #include "esphome/components/climate/climate.h"
+#include "esphome/components/switch/switch.h"
 #include <string>
 #include <cstdint>
 
@@ -24,6 +25,10 @@ class TCLClimate : public climate::Climate, public uart::UARTDevice, public Poll
   void set_eco_enabled(bool state);
   void set_display_enabled(bool state);
   void set_beep_enabled(bool state);
+  // ECO switch synchronisation
+  void set_eco_switch(switch_::Switch *sw) {
+    eco_switch_ = sw;
+  }
 
   //bool is_changed : 1;
   bool is_changed{false};
@@ -247,6 +252,8 @@ class TCLClimate : public climate::Climate, public uart::UARTDevice, public Poll
   bool is_valid_xor(uint8_t *buffer, int len);
   void print_hex_str(uint8_t *buffer, int len);
   bool settings_dirty_{false};
+  switch_::Switch *eco_switch_{nullptr};
+  bool eco_state_initialized_{false};
   // UART diagnostics
   std::string last_rx_;
   std::string last_tx_;
