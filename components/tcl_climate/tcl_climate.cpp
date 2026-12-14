@@ -477,8 +477,11 @@ void TCLClimate::loop() {
             //bool new_display = m_get_cmd_resp.data.disp; //display reporting is unreliable
             
             if (eco_enabled != new_eco) {
-                eco_enabled = new_eco;
-                ESP_LOGI("TCL", "AC reported ECO: %s", eco_enabled ? "ON" : "OFF");
+              eco_enabled = new_eco;
+              ESP_LOGI("TCL", "AC reported ECO: %s", eco_enabled ? "ON" : "OFF");
+              if (id(della_eco).state != eco_enabled) {
+                id(della_eco).publish_state(eco_enabled);
+              }
             }
             
             /*
